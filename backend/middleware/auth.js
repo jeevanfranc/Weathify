@@ -23,8 +23,8 @@ const authenticateUser = async (req, res, next) => {
 
     req.user = result.rows[0];
     next();
-  } catch (error) {
-    console.error('[Auth middleware] Error:', error);
+  } catch {
+    console.error('[Auth middleware] Authentication failed (401)');
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
 };
@@ -49,8 +49,8 @@ const authenticateAdmin = async (req, res, next) => {
 
     req.admin = result.rows[0];
     next();
-  } catch (error) {
-    console.error('Admin authentication error:', error);
+  } catch {
+    console.error('[Admin auth middleware] Authentication failed (401)');
     return res.status(401).json({ error: 'Invalid or expired admin token' });
   }
 };
@@ -85,8 +85,8 @@ const optionalAuth = async (req, res, next) => {
     }
     
     next();
-  } catch (error) {
-    console.error('Optional admin authentication error' , error)
+  } catch {
+    console.error('[Optional auth middleware] Authentication failed; continuing unauthenticated');
     // Continue without authentication
     next();
   }
