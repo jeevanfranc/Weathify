@@ -29,9 +29,6 @@ router.use((req, res, next) => {
 // ============================================================
 router.post('/register', async (req, res) => {
   try {
-    // ── DEBUG: Log incoming request ──────────────────────────
-    console.log('[Register] Request body:', req.body);
-
     const { username, email, password, full_name } = req.body;
 
     // ── Manual validation ────────────────────────────────────
@@ -65,7 +62,6 @@ router.post('/register', async (req, res) => {
     );
 
     if (existingUser.rows.length > 0) {
-      console.log('[Register] Username already exists:', username);
       return res.status(409).json({ error: 'Username already taken' });
     }
 
@@ -76,7 +72,6 @@ router.post('/register', async (req, res) => {
     );
 
     if (existingEmail.rows.length > 0) {
-      console.log('[Register] Email already exists:', email);
       return res.status(409).json({ error: 'Email already registered' });
     }
 
@@ -107,7 +102,6 @@ router.post('/register', async (req, res) => {
     }
 
     const user = result.rows[0];
-    console.log('[Register] User created:', user.id, user.username);
 
     // ── Generate token ───────────────────────────────────────
     const jwt = require('jsonwebtoken');
@@ -125,8 +119,6 @@ router.post('/register', async (req, res) => {
       maxAge:   7 * 24 * 60 * 60 * 1000,
       path:     '/',
     });
-
-    console.log('[Register] Cookie set, responding with success');
 
     // ── Update last_login ────────────────────────────────────
     await query(
@@ -146,9 +138,6 @@ router.post('/register', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('[Register] Error:', error.message);
-    console.error('[Register] Stack:', error.stack);
-
      if (error.code === 'ECONNREFUSED') {
       return res.status(500).json({ 
         error: 'Database connection failed. Server may be starting up.',
@@ -193,12 +182,6 @@ router.post('/register', async (req, res) => {
 // LOGIN
 router.post('/login', async (req, res) => {
   try {
-    console.log('[Login] ========================================');
-    console.log('[Login] POST /auth/login received');
-    console.log('[Login] Request body:', req.body);
-    console.log('[Login] Request headers:', req.headers);
-    console.log('[Login] Content-Type:', req.headers['content-type']);
-
     const { username, password } = req.body;
 
     if (!username || !password) {
@@ -207,8 +190,6 @@ router.post('/login', async (req, res) => {
     }
 
     // Find user
-    console.log('[Login] Looking up user:', username);
-    
     const result = await query(
       `SELECT id, username, email, password_hash, full_name, is_active
        FROM users
@@ -217,17 +198,10 @@ router.post('/login', async (req, res) => {
     );
 
     if (result.rows.length === 0) {
-      console.log('[Login] User not found:', username);
       return res.status(401).json({ error: 'Invalid username or password' });
     }
 
     const user = result.rows[0];
-    console.log('[Login] User found:', {
-      id: user.id,
-      username: user.username,
-      is_active: user.is_active,
-      has_password_hash: !!user.password_hash,
-    });
 
     // Check if active
     if (!user.is_active) {
@@ -245,10 +219,7 @@ router.post('/login', async (req, res) => {
 
     // Verify password
     const bcrypt = require('bcrypt');
-    console.log('[Login] Verifying password...');
-    
     const validPassword = await bcrypt.compare(password, user.password_hash);
-    console.log('[Login] Password valid:', validPassword);
 
     if (!validPassword) {
       console.log('[Login] Invalid password');
@@ -263,8 +234,6 @@ router.post('/login', async (req, res) => {
       { expiresIn: '7d' }
     );
 
-    console.log('[Login] Token generated');
-
     // Set cookie
     res.cookie('token', token, {
       httpOnly: true,
@@ -274,23 +243,11 @@ router.post('/login', async (req, res) => {
       path:     '/',
     });
 
-    console.log('[Login] Cookie set');
-
     // Update last login
     await query(
       'UPDATE users SET last_login = CURRENT_TIMESTAMP WHERE id = $1',
       [user.id]
     );
-
-    console.log('[Login] ✓ Login successful, sending JSON response');
-    console.log('[Login] Response will include cookie:', {
-      name: 'token',
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: '7d (604800000ms)',
-      path: '/',
-    });
 
     // ── CRITICAL: MUST return JSON, NOT redirect ────────────
     return res.status(200).json({
@@ -304,8 +261,7 @@ router.post('/login', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('[Login] ✗ Exception in /auth/login:', error.message);
-    console.error('[Login] Stack trace:', error.stack);
+    console.error('[Login] Failed (500)');
     return res.status(500).json({ 
       error: 'Login failed. Check server logs.',
       debug: process.env.NODE_ENV === 'development' ? error.message : undefined,
@@ -315,25 +271,17 @@ router.post('/login', async (req, res) => {
 // GET CURRENT USER (/auth/me)
 router.get('/me', async (req, res) => {
   try {
-    // ── DEBUG LOGGING ───────────────────────────────────────
-    console.log('[/auth/me] GET /auth/me called');
-    console.log('[/auth/me] Cookies received:', Object.keys(req.cookies || {}));
-    console.log('[/auth/me] Token cookie present:', !!req.cookies?.token);
-    console.log('[/auth/me] Authorization header:', req.headers?.authorization ? 'present' : 'missing');
-    
     const token = req.cookies?.token || req.headers?.authorization?.replace('Bearer ', '');
 
     if (!token) {
-      console.log('[/auth/me] ✗ No token found - user not authenticated');
       return res.status(401).json({ error: 'Not authenticated' });
     }
 
     let decoded;
     try {
       decoded = jwt.verify(token, process.env.JWT_SECRET);
-      console.log('[/auth/me] ✓ Token valid, userId:', decoded.userId);
     } catch (jwtError) {
-      console.log('[/auth/me] ✗ Token verification failed:', jwtError.message);
+      console.error('[/auth/me] Authentication failed (401)');
       return res.status(401).json({ error: 'Invalid or expired token' });
     }
 
@@ -345,15 +293,13 @@ router.get('/me', async (req, res) => {
     );
 
     if (result.rows.length === 0) {
-      console.log('[/auth/me] ✗ User not found:', decoded.userId);
       return res.status(401).json({ error: 'User not found' });
     }
 
-    console.log('[/auth/me] ✓ Auth successful, returning user:', result.rows[0].username);
     return res.json({ user: result.rows[0] });
 
-  } catch (error) {
-    console.error('[/auth/me] Error:', error);
+  } catch {
+    console.error('[/auth/me] Request failed (500)');
     return res.status(500).json({ error: 'Server error' });
   }
 });
@@ -409,8 +355,8 @@ router.post('/admin/login', async (req, res) => {
       admin: { id: admin.id, username: admin.username, email: admin.email, role: admin.role },
       token,
     });
-  } catch (error) {
-    console.error('[Admin login]', error);
+  } catch {
+    console.error('[Admin login] Failed (500)');
     return res.status(500).json({ error: 'Login failed' });
   }
 });
