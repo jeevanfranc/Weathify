@@ -113,18 +113,22 @@ app.use((err, req, res) => {
 // ── 11. Start server ─────────────────────────────────────────
 // We assign the listener to a variable called 'server' 
 // so we can close it properly later.
-const server = app.listen(PORT, () => {
-  console.log(`
+let server;
+
+if (require.main === module) {
+  server = app.listen(PORT, () => {
+    console.log(`
   ╔═══════════════════════════════════════╗
   ║                                       ║
-  ║   🎵 Weathify Server Running 🎵       ║
+  ║   🎵 Weathify Server Running 🎵      ║
   ║                                       ║
-  ║   Port: ${PORT}                        ║
+  ║   Port: ${PORT}                       ║
   ║   Environment: ${process.env.NODE_ENV || 'development'}              ║
   ║                                       ║
   ╚═══════════════════════════════════════╝
-  `);
-});
+    `);
+  });
+}
 
 // Graceful shutdown
 process.on('SIGTERM', () => {

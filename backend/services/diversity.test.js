@@ -1,4 +1,3 @@
-/* global describe, test, expect:readonly */
 
 const service = require('./recommendationService');
 
